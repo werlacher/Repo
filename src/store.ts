@@ -43,6 +43,8 @@ export interface AppState {
   editingId: string | null;
   /** When editing a swimlane: which lane name is being edited (null = the title). */
   editingLane: number | null;
+  /** Bumped when the user's own fonts finish loading, so text is measured again. */
+  fontsVersion: number;
   spaceHeld: boolean;
   past: DiagramDoc[];
   future: DiagramDoc[];
@@ -69,6 +71,7 @@ function initialState(): AppState {
     settings: { ...DEFAULT_SETTINGS },
     editingId: null,
     editingLane: null,
+    fontsVersion: 0,
     spaceHeld: false,
     past: [],
     future: [],

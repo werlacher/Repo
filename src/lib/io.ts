@@ -7,6 +7,8 @@ import {
   addElements, contentBounds, currentPage, getState, loadDocument, makeShape, setState, toast, type Settings,
 } from '../store';
 import { StaticDiagram } from '../components/StaticDiagram';
+import { embeddedFontCss, fontBytes, toBase64, usedLocalFonts } from './fonts';
+import type { LocalFontFamily } from '../../vite-plugins/localFonts';
 
 export const LIBRARY_MIME = 'application/x-flowboard-shape';
 
@@ -214,7 +216,7 @@ export function downloadBlob(blob: Blob, name: string) {
 // ---------------------------------------------------------------------------
 // Export
 
-export function exportSvgString(opts: { transparent?: boolean; selectionOnly?: boolean } = {}): { svg: string; w: number; h: number } | null {
+export function exportSvgString(opts: { transparent?: boolean; selectionOnly?: boolean } = {}): { svg: string; w: number; h: number; fonts: LocalFontFamily[] } | null {
   const s = getState();
   const page = currentPage(s);
   let els = page.elements;
@@ -229,20 +231,31 @@ export function exportSvgString(opts: { transparent?: boolean; selectionOnly?: b
   const background = opts.transparent ? 'transparent' : s.doc.background;
   // Shapes outside a selection may still be needed to route its connectors.
   const markup = renderToStaticMarkup(createElement(StaticDiagram, { elements: els, allElements: page.elements, rect, background }));
-  return { svg: '<?xml version="1.0" encoding="UTF-8"?>\n' + markup, w: rect.w, h: rect.h };
+  const fonts = usedLocalFonts(els.map((e) => e.style.fontFamily));
+  return { svg: '<?xml version="1.0" encoding="UTF-8"?>\n' + markup, w: rect.w, h: rect.h, fonts };
+}
+
+/** The exported SVG with the user's own fonts (those it uses) inlined, so it looks the same on any computer. */
+async function withEmbeddedFonts(svg: string, fonts: LocalFontFamily[]): Promise<string> {
+  if (!fonts.length) return svg;
+  const css = await embeddedFontCss(fonts);
+  return svg.replace(/<svg\b[^>]*>/, (open) => `${open}<defs><style>${css}</style></defs>`);
 }
 
 export function exportSvg(selectionOnly = false) {
   const out = exportSvgString({ selectionOnly });
   if (!out) return toast('Nothing to export on this page.');
-  downloadBlob(new Blob([out.svg], { type: 'image/svg+xml' }), exportName('svg'));
+  withEmbeddedFonts(out.svg, out.fonts)
+    .then((svg) => downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), exportName('svg')))
+    .catch((err) => toast(err?.message ?? 'Export failed.'));
 }
 
 export async function exportPng(transparent = false, scale = 2, selectionOnly = false) {
   const out = exportSvgString({ transparent, selectionOnly });
   if (!out) return toast('Nothing to export on this page.');
-  const url = URL.createObjectURL(new Blob([out.svg], { type: 'image/svg+xml' }));
+  let url = '';
   try {
+    url = URL.createObjectURL(new Blob([await withEmbeddedFonts(out.svg, out.fonts)], { type: 'image/svg+xml' }));
     const img = new Image();
     img.decoding = 'async';
     await new Promise<void>((res, rej) => {
@@ -284,6 +297,7 @@ export async function exportPdf(selectionOnly = false) {
     try {
       const pdf = new jsPDF({ orientation: out.w >= out.h ? 'landscape' : 'portrait', unit: 'pt', format: [out.w, out.h], compress: true });
       pdf.setDocumentProperties({ title: getState().doc.title, creator: 'Esquisso' });
+      await addFontsToPdf(pdf, out.fonts);
       await svg2pdf(host.firstElementChild as SVGElement, pdf, { x: 0, y: 0, width: out.w, height: out.h });
       downloadBlob(pdf.output('blob'), exportName('pdf'));
     } finally {
@@ -291,6 +305,26 @@ export async function exportPdf(selectionOnly = false) {
     }
   } catch (err: any) {
     toast(err?.message ?? 'PDF export failed.');
+  }
+}
+
+/**
+ * Gives jsPDF the TrueType files of the user's fonts used in the diagram, so the
+ * PDF shows them instead of Helvetica. jsPDF can't read .otf/.woff fonts: text in
+ * those falls back to Helvetica in PDFs (PNG and SVG exports still show it).
+ */
+async function addFontsToPdf(pdf: import('jspdf').jsPDF, fonts: LocalFontFamily[]) {
+  for (const fam of fonts) {
+    for (const f of fam.faces) {
+      if (f.format !== 'truetype') continue;
+      const style = (f.weight >= 600 ? 'bold' : '') + (f.style === 'italic' ? 'italic' : '') || 'normal';
+      try {
+        pdf.addFileToVFS(f.file, toBase64(await fontBytes(f)));
+        pdf.addFont(f.file, fam.family, style);
+      } catch (e) {
+        console.warn(`PDF: could not use font ${f.file}`, e);
+      }
+    }
   }
 }
 

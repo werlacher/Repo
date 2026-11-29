@@ -17,6 +17,11 @@ export function fontString(size: number, family: string, bold = false, italic = 
 
 const cache = new Map<string, number>();
 
+/** Forget measured widths, e.g. after a font finished loading. */
+export function clearMeasureCache() {
+  cache.clear();
+}
+
 export function measure(text: string, font: string): number {
   const key = font + '\u0000' + text;
   const hit = cache.get(key);

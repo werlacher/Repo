@@ -93,6 +93,18 @@ Os diagramas não vêm com o `git clone`: ficam no computador onde os fez.
 A cópia automática no browser só existe nesse browser e nesse computador. Não
 conte com ela como cópia de segurança.
 
+## Usar as fontes do seu PC
+
+1. Na pasta Repo, faça duplo clique em **copy-fonts.bat**.
+2. Escreva o nome da fonte (por exemplo `Calibri`) e confirme com Enter. Pode
+   repetir para outras fontes; Enter vazio sai.
+3. As fontes ficam na pasta `fonts` e aparecem na lista **Font** do painel da
+   direita (se a aplicação estiver aberta, a página recarrega sozinha).
+
+As exportações PNG, SVG e PDF levam a fonte consigo. No PDF só funcionam fontes
+`.ttf`; as `.otf` saem em Helvetica. A pasta `fonts` não vai para o GitHub
+(cada fonte tem a sua licença): noutro computador, corra `copy-fonts.bat` outra vez.
+
 ## Problemas comuns
 
 | O que aparece | O que fazer |

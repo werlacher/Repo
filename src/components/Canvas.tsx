@@ -50,6 +50,7 @@ export function Canvas() {
   const settings = useApp((s) => s.settings);
   const editingId = useApp((s) => s.editingId);
   const editingLane = useApp((s) => s.editingLane);
+  const fontsVersion = useApp((s) => s.fontsVersion);
   const spaceHeld = useApp((s) => s.spaceHeld);
   const background = useApp((s) => s.doc.background);
 
@@ -599,13 +600,16 @@ export function Canvas() {
           </>
         )}
         <g transform={`translate(${view.x} ${view.y}) scale(${z})`}>
-          {page.elements.map((el) =>
-            el.kind === 'shape' ? (
-              <ShapeView key={el.id} shape={el} interactive hideText={editingId === el.id} hideLane={editingLane} />
-            ) : (
-              <ConnectorView key={el.id} conn={el} shapes={shapes} interactive hideLabel={editingId === el.id} labelBackground={background} zoom={z} />
-            ),
-          )}
+          {/* keyed by fontsVersion so text is laid out again once the user's fonts have loaded */}
+          <g key={fontsVersion}>
+            {page.elements.map((el) =>
+              el.kind === 'shape' ? (
+                <ShapeView key={el.id} shape={el} interactive hideText={editingId === el.id} hideLane={editingLane} />
+              ) : (
+                <ConnectorView key={el.id} conn={el} shapes={shapes} interactive hideLabel={editingId === el.id} labelBackground={background} zoom={z} />
+              ),
+            )}
+          </g>
 
           {/* selection chrome */}
           <g className="overlay">
