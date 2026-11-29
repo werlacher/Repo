@@ -4,6 +4,7 @@ import {
   toggleLockSelection, ungroupSelection, copyStyle, pasteStyle,
   nudgeSelection, paste, redo, reorder, selectAll, setState, subscribe, undo, updateShapeStyle, useApp, zoomBy, zoomTo,
 } from './store';
+import { loadLocalFonts } from './lib/fonts';
 import { importImageFiles, openFile, saveFile, writeAutosave, writeSettings } from './lib/io';
 import { TopBar } from './components/TopBar';
 import { Sidebar } from './components/Sidebar';
@@ -34,6 +35,10 @@ function toggleStyle(key: 'bold' | 'italic' | 'underline') {
 export function App() {
   const [help, setHelp] = useState(false);
   const toast = useApp((s) => s.toast);
+
+  useEffect(() => {
+    loadLocalFonts(() => setState((s) => ({ fontsVersion: s.fontsVersion + 1 })));
+  }, []);
 
   // Keyboard shortcuts
   useEffect(() => {

@@ -1,0 +1,18 @@
+Ponha aqui as fontes que quer usar no Esquisso (ficheiros .ttf, .otf, .woff ou .woff2).
+
+- No Windows, a forma mais facil e fazer duplo clique em copy-fonts.bat (na pasta
+  principal do projeto) e escrever o nome da fonte, por exemplo: Calibri
+- Tambem pode copiar ficheiros a mao a partir de C:\Windows\Fonts.
+- Os ficheiros .ttc (colecoes de fontes) nao funcionam no browser.
+
+Depois de copiar, as fontes aparecem na lista "Font" do painel da direita.
+Se a aplicacao ja estiver aberta, a pagina recarrega sozinha.
+
+Estas fontes ficam fora do git (cada fonte tem a sua licenca), por isso
+nao vao para o GitHub. Noutro computador, copie-as outra vez.
+
+---
+
+Put font files here (.ttf, .otf, .woff, .woff2) to use them in Esquisso.
+On Windows, double-click copy-fonts.bat in the project folder. Fonts here are
+not committed to git.

@@ -26,6 +26,12 @@ machines. Stop it with `Ctrl+C`.
 what's needed on first run, starts the app and opens your browser. Keep that
 window open while you work.
 
+**Your own fonts:** put `.ttf`/`.otf`/`.woff`/`.woff2` files in the `fonts/`
+folder (on Windows, double-click `copy-fonts.bat` and type a font name to copy
+it from the fonts installed on your PC). They appear in the Font list, and
+PNG, SVG and PDF exports use them (PDF needs `.ttf`). The folder's contents are
+kept out of git, since each font has its own license.
+
 **Desktop shortcut with the app icon (Windows):** double-click
 `create-shortcut.bat` once. It puts an "Esquisso" shortcut on your Desktop that
 starts the app, using `esquisso.ico`.

@@ -3,7 +3,7 @@ import {
   toggleLockSelection, ungroupSelection, setLaneCount, setLaneDir,
   updateConnectorStyle, updateShapeGeometry, updateShapeStyle, useApp, commitDoc, getState, resetRoute,
 } from '../store';
-import { FONTS } from '../model/defaults';
+import { fontOptions } from '../lib/fonts';
 import { SHAPES } from '../model/shapes';
 import type { ArrowHead, Connector, Dash, Routing, Shape } from '../model/types';
 import { ColorField, IconButton, NumberField, Segmented, SelectField } from './ui';
@@ -94,7 +94,7 @@ function ShapeSection({ shapes }: { shapes: Shape[] }) {
         )}
       </Section>
       <Section title="Text">
-        <SelectField label="Font" value={st.fontFamily} options={FONTS.map((f) => ({ value: f.value, label: f.label }))} onChange={(v) => set({ fontFamily: v })} />
+        <SelectField label="Font" value={st.fontFamily} options={fontOptions(st.fontFamily)} onChange={(v) => set({ fontFamily: v })} />
         <div className="grid-2">
           <NumberField label="Size" value={st.fontSize} min={6} max={200} onCommit={(v) => set({ fontSize: v })} />
           <ColorField label="Color" value={st.textColor} onChange={(v, live) => set({ textColor: v }, live)} />

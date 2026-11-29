@@ -355,3 +355,7 @@ dist/
 *.log
 .DS_Store
 test-results/
+
+# Fonts copied from your own computer: licensed to you, so kept out of git
+fonts/*
+!fonts/LEIA-ME.txt
