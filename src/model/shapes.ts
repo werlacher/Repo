@@ -9,6 +9,11 @@ export interface ShapeDef {
   path?: (w: number, h: number) => string;
   /** Extra stroke-only decoration (e.g. the lid of a cylinder). */
   extra?: (w: number, h: number) => string;
+  /**
+   * Line-only shape (bracket, brace...): `path` is drawn as an open stroke with no
+   * fill, and the whole box stays clickable.
+   */
+  open?: boolean;
   /** Area text is laid out in. Defaults to the full box. */
   textBox?: (w: number, h: number) => Rect;
   style?: Partial<ShapeStyle>;
@@ -379,6 +384,19 @@ export const SHAPES: Record<ShapeType, ShapeDef> = {
     textBox: (w, h) => ({ x: 0, y: 0, w, h: Math.min(LANE_TITLE_H, h) }),
     style: { fill: '#ffffff', bold: true, fontSize: 16 },
   },
+  bracketLeft: openShape('Left bracket', { w: 30, h: 120 }, (w, h) => `M${w} 0 H0 V${h} H${w}`),
+  bracketRight: openShape('Right bracket', { w: 30, h: 120 }, (w, h) => `M0 0 H${w} V${h} H0`),
+  braceLeft: openShape('Left brace', { w: 30, h: 120 }, (w, h) => braceV(w, h, false)),
+  braceRight: openShape('Right brace', { w: 30, h: 120 }, (w, h) => braceV(w, h, true)),
+  braceTop: openShape('Top brace', { w: 160, h: 30 }, (w, h) => braceH(w, h, false)),
+  braceBottom: openShape('Bottom brace', { w: 160, h: 30 }, (w, h) => braceH(w, h, true)),
+  parenLeft: openShape('Left parenthesis', { w: 24, h: 120 }, (w, h) => `M${w} 0 Q${-w * 0.8} ${h / 2} ${w} ${h}`),
+  parenRight: openShape('Right parenthesis', { w: 24, h: 120 }, (w, h) => `M0 0 Q${w * 1.8} ${h / 2} 0 ${h}`),
+  annotation: {
+    ...openShape('Annotation', { w: 180, h: 70 }, (w, h) => `M${Math.min(16, w / 4)} 0 H0 V${h} H${Math.min(16, w / 4)}`),
+    textBox: (w, h) => ({ x: 6, y: 0, w: w - 6, h }),
+    style: { fill: 'none', stroke: '#334155', align: 'left' },
+  },
   icon: {
     label: 'Icon',
     defaultSize: { w: 64, h: 64 },
@@ -439,6 +457,25 @@ function blockArrow(w: number, h: number): Point[] {
     { x: 0, y: h * 0.25 }, { x: w - k, y: h * 0.25 }, { x: w - k, y: 0 }, { x: w, y: h / 2 },
     { x: w - k, y: h }, { x: w - k, y: h * 0.75 }, { x: 0, y: h * 0.75 },
   ];
+}
+
+/** A line-only annotation shape: text sits on top of it, empty by default. */
+function openShape(label: string, size: { w: number; h: number }, path: (w: number, h: number) => string): ShapeDef {
+  return { label, defaultSize: size, outline: rectPts, path, open: true, style: { fill: 'none', stroke: '#334155', strokeWidth: 2 } };
+}
+
+/** Curly brace opening right ({) or left (}) in a w x h box. */
+function braceV(w: number, h: number, right: boolean): string {
+  const x0 = right ? 0 : w, x1 = w / 2, xt = right ? w : 0;
+  const q = Math.min(h / 4, w);
+  return `M${x0} 0 Q${x1} 0 ${x1} ${q} V${h / 2 - q} Q${x1} ${h / 2} ${xt} ${h / 2} Q${x1} ${h / 2} ${x1} ${h / 2 + q} V${h - q} Q${x1} ${h} ${x0} ${h}`;
+}
+
+/** Curly brace pointing up (top of a group) or down (bottom) in a w x h box. */
+function braceH(w: number, h: number, down: boolean): string {
+  const y0 = down ? 0 : h, y1 = h / 2, yt = down ? h : 0;
+  const q = Math.min(w / 4, h);
+  return `M0 ${y0} Q0 ${y1} ${q} ${y1} H${w / 2 - q} Q${w / 2} ${y1} ${w / 2} ${yt} Q${w / 2} ${y1} ${w / 2 + q} ${y1} H${w - q} Q${w} ${y1} ${w} ${y0}`;
 }
 
 export const LANE_TITLE_H = 40;
@@ -530,6 +567,20 @@ export const LIBRARY: { name: string; items: LibraryItem[] }[] = [
       { type: 'thought', label: 'Thought' },
       { type: 'cloud', label: 'Cloud' },
       { type: 'container', label: 'Container' },
+    ],
+  },
+  {
+    name: 'Annotations',
+    items: [
+      { type: 'bracketLeft', label: '[ Bracket' },
+      { type: 'bracketRight', label: 'Bracket ]' },
+      { type: 'braceLeft', label: '{ Brace' },
+      { type: 'braceRight', label: 'Brace }' },
+      { type: 'braceTop', label: 'Brace top' },
+      { type: 'braceBottom', label: 'Brace bottom' },
+      { type: 'parenLeft', label: '( Parenthesis' },
+      { type: 'parenRight', label: 'Parenthesis )' },
+      { type: 'annotation', label: 'Annotation' },
     ],
   },
   {
