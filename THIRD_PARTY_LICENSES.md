@@ -9,6 +9,7 @@ permissive licenses (ISC, MIT, Apache 2.0, CC0) are included.
 | --- | --- | --- | --- |
 | Lucide | `@iconify-json/lucide` | Lucide Contributors | ISC |
 | Tabler Icons | `@iconify-json/tabler` | Paweł Kuna | MIT |
+| Bootstrap Icons | `@iconify-json/bi` | The Bootstrap Authors | MIT |
 | Material Symbols | `@iconify-json/material-symbols` | Google | Apache 2.0 |
 | Phosphor | `@iconify-json/ph` | Phosphor Icons | MIT |
 | Country flags (flag-icons) | `@iconify-json/flag` | Panayiotis Lipiridis | MIT |

@@ -244,3 +244,6 @@ a { color: var(--accent); }
   .sidebar.right { display: none; }
   .title-block { min-width: 100px; }
 }
+
+/* circled-number tiles in the Numbers section */
+.number-tile svg { width: 26px; height: 26px; }

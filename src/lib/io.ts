@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { defaultConnectorStyle, defaultShapeStyle, newId } from '../model/defaults';
 import { SHAPES } from '../model/shapes';
-import type { DiagramDoc, DiagramElement, IconData, Page, Point, ShapeType } from '../model/types';
+import type { DiagramDoc, DiagramElement, IconData, Page, Point, ShapeStyle, ShapeType } from '../model/types';
 import {
   addElements, contentBounds, currentPage, getState, loadDocument, makeShape, setState, toast, type Settings,
 } from '../store';
@@ -15,6 +15,9 @@ export const LIBRARY_MIME = 'application/x-flowboard-shape';
 export interface LibraryDragPayload {
   type: ShapeType;
   icon?: IconData;
+  size?: { w: number; h: number };
+  text?: string;
+  style?: Partial<ShapeStyle>;
 }
 
 const AUTOSAVE_KEY = 'flowboard.autosave.v1';

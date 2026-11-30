@@ -53,6 +53,7 @@ export type ShapeType =
   | 'parenLeft'
   | 'parenRight'
   | 'annotation'
+  | 'numberBadge'
   | 'icon'
   | 'image';
 
