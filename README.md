@@ -73,7 +73,8 @@ a `.esquisso.json` file instead.
   oval, thought bubble), cloud, swimlanes (title band plus named columns or rows; set the lane
   count in the right panel), a titled container (added behind other
   shapes), annotation shapes (brackets [ ], braces { } in four
-  directions, parentheses ( ) and a BPMN-style text annotation), block arrows, chevron, pentagon, octagon and cross. Click a tile to add it, drag it onto
+  directions, parentheses ( ) and a BPMN-style text annotation), numbered markers (white or black circles 1–20, plus the 0–9 circles
+  from Bootstrap Icons and Tabler), block arrows, chevron, pentagon, octagon and cross. Click a tile to add it, drag it onto
   the canvas, or pick a tool (R, O, D, N) and click or drag on the canvas.
 - **Icons**: a searchable library of about 40,000 free icons, including
   country flags (search a country in English or Portuguese), gears, clouds

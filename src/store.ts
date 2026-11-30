@@ -262,8 +262,12 @@ export function addElements(els: DiagramElement[], select = true) {
   editElements((cur) => [...back, ...cur, ...front], { selection: select ? els.map((e) => e.id) : undefined });
 }
 
-export function addShapeAt(type: ShapeType, center: Point, extra?: { icon?: IconData; image?: ImageData; size?: { w: number; h: number } }) {
+export function addShapeAt(type: ShapeType, center: Point, extra?: {
+  icon?: IconData; image?: ImageData; size?: { w: number; h: number }; text?: string; style?: Partial<ShapeStyle>;
+}) {
   const s = makeShape(type, center, extra?.size);
+  if (extra?.text) s.text = extra.text;
+  if (extra?.style) s.style = { ...s.style, ...extra.style };
   if (extra?.icon) s.icon = extra.icon;
   if (extra?.image) s.image = extra.image;
   addElements([s]);

@@ -397,6 +397,13 @@ export const SHAPES: Record<ShapeType, ShapeDef> = {
     textBox: (w, h) => ({ x: 6, y: 0, w: w - 6, h }),
     style: { fill: 'none', stroke: '#334155', align: 'left' },
   },
+  numberBadge: {
+    label: 'Number',
+    defaultSize: { w: 36, h: 36 },
+    outline: (w, h) => arcPts(w / 2, h / 2, w / 2, h / 2, 0, 2 * PI, 48).slice(0, -1),
+    path: (w, h) => `M0 ${h / 2} A${w / 2} ${h / 2} 0 1 1 ${w} ${h / 2} A${w / 2} ${h / 2} 0 1 1 0 ${h / 2} Z`,
+    style: { fill: '#ffffff', stroke: '#0f172a', strokeWidth: 2, textColor: '#0f172a', bold: true, fontSize: 16 },
+  },
   icon: {
     label: 'Icon',
     defaultSize: { w: 64, h: 64 },

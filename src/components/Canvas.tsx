@@ -542,7 +542,7 @@ export function Canvas() {
     const raw = e.dataTransfer.getData(LIBRARY_MIME);
     if (raw) {
       const item = JSON.parse(raw) as LibraryDragPayload;
-      addShapeAt(item.type, snapPoint(p), { icon: item.icon });
+      addShapeAt(item.type, snapPoint(p), { icon: item.icon, size: item.size, text: item.text, style: item.style });
       return;
     }
     if (e.dataTransfer.files.length) await importImageFiles(Array.from(e.dataTransfer.files), p);

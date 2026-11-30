@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { addShapeAt, freeSpotNearCenter, useApp } from '../store';
 import { LIBRARY, SHAPES, shapePath } from '../model/shapes';
-import type { IconData, ShapeType } from '../model/types';
+import type { IconData, ShapeStyle, ShapeType } from '../model/types';
 import { LIBRARY_MIME, importImageFiles, pickFiles, type LibraryDragPayload } from '../lib/io';
 import { ICON_SETS, iconKeywords, iconNames, loadSet, searchIcons, toIconData, type IconifyJSON } from '../lib/icons';
 import { Icon } from './ui';
@@ -38,7 +38,7 @@ function ShapesPanel({ onSearchIcons }: { onSearchIcons: (q: string) => void }) 
   const tool = useApp((s) => s.tool);
   const [filter, setFilter] = useState('');
   const q = filter.trim().toLowerCase();
-  const noShapes = !!q && LIBRARY.every((cat) => !cat.items.some((i) => i.label.toLowerCase().includes(q)));
+  const noShapes = !!q && !'numbers numeros números'.includes(q) && !/^\d+$/.test(q) && LIBRARY.every((cat) => !cat.items.some((i) => i.label.toLowerCase().includes(q)));
   return (
     <div className="panel-scroll">
       <div className="search-box">
@@ -80,6 +80,7 @@ function ShapesPanel({ onSearchIcons }: { onSearchIcons: (q: string) => void }) 
           </section>
         );
       })}
+      {(!q || 'numbers numeros números'.includes(q) || /^\d+$/.test(q)) && <NumbersSection />}
       <section className="lib-section">
         <h3>Your images</h3>
         <button type="button" className="wide-btn" onClick={async () => importImageFiles(await pickFiles('image/*,.svg'))}>
@@ -88,6 +89,72 @@ function ShapesPanel({ onSearchIcons }: { onSearchIcons: (q: string) => void }) 
         <p className="muted small">Tip: drop PNG/SVG files (for example from the official AWS, Azure or Google Cloud icon packs) straight onto the canvas.</p>
       </section>
     </div>
+  );
+}
+
+const BADGE_BLACK: Partial<ShapeStyle> = { fill: '#0f172a', stroke: '#0f172a', textColor: '#ffffff' };
+const NUMBERS = Array.from({ length: 20 }, (_, i) => String(i + 1));
+const DIGITS = Array.from({ length: 10 }, (_, i) => String(i));
+const ICON_NUMBER_SIZE = { w: 40, h: 40 };
+
+/** Circled-number markers: our own 1-20 in white and black, plus the 0-9 circles from Bootstrap Icons and Tabler. */
+function NumbersSection() {
+  const [sets, setSets] = useState<{ bi?: IconifyJSON; tabler?: IconifyJSON }>({});
+  useEffect(() => {
+    let alive = true;
+    Promise.all([loadSet('bi'), loadSet('tabler')])
+      .then(([bi, tabler]) => alive && setSets({ bi, tabler }))
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const badge = (n: string, black: boolean) => {
+    const payload: LibraryDragPayload = { type: 'numberBadge', text: n, style: black ? BADGE_BLACK : undefined };
+    return (
+      <button
+        type="button"
+        key={(black ? 'b' : 'w') + n}
+        className="icon-tile number-tile"
+        title={`Number ${n} (${black ? 'black' : 'white'}). Click to add, or drag onto the canvas`}
+        draggable
+        onDragStart={(e) => startDrag(e, payload)}
+        onClick={() => addShapeAt('numberBadge', freeSpotNearCenter(), payload)}
+      >
+        <svg width="26" height="26" viewBox="0 0 26 26">
+          <circle cx="13" cy="13" r="11.5" fill={black ? '#0f172a' : '#ffffff'} stroke="#0f172a" strokeWidth="1.5" />
+          <text x="13" y="13" dy="0.35em" textAnchor="middle" fontSize={n.length > 1 ? 10.5 : 12} fontWeight="bold" fontFamily="Arial, sans-serif" fill={black ? '#ffffff' : '#0f172a'}>{n}</text>
+        </svg>
+      </button>
+    );
+  };
+  const iconTiles = (set: IconifyJSON | undefined, names: string[]) =>
+    set ? names.filter((n) => set.icons[n]).map((n) => {
+      const icon = toIconData(set, n);
+      return (
+        <button
+          type="button"
+          key={icon.id}
+          className="icon-tile number-tile"
+          title={`${icon.id}. Click to add, or drag onto the canvas`}
+          draggable
+          onDragStart={(e) => startDrag(e, { type: 'icon', icon, size: ICON_NUMBER_SIZE })}
+          onClick={() => addShapeAt('icon', freeSpotNearCenter(), { icon, size: ICON_NUMBER_SIZE })}
+        >
+          <IconPreview icon={icon} />
+        </button>
+      );
+    }) : <p className="muted small">Loading…</p>;
+  return (
+    <section className="lib-section">
+      <h3>Numbers</h3>
+      <p className="muted small">White, 1–20</p>
+      <div className="icon-grid">{NUMBERS.map((n) => badge(n, false))}</div>
+      <p className="muted small">Black, 1–20</p>
+      <div className="icon-grid">{NUMBERS.map((n) => badge(n, true))}</div>
+      <p className="muted small">Bootstrap Icons, 0–9 (MIT)</p>
+      <div className="icon-grid">{iconTiles(sets.bi, [...DIGITS.map((d) => `${d}-circle`), ...DIGITS.map((d) => `${d}-circle-fill`)])}</div>
+      <p className="muted small">Tabler Icons, 0–9 (MIT)</p>
+      <div className="icon-grid">{iconTiles(sets.tabler, [...DIGITS.map((d) => `circle-number-${d}`), ...DIGITS.map((d) => `circle-number-${d}-filled`)])}</div>
+    </section>
   );
 }
 

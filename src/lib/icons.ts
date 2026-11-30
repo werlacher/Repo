@@ -46,6 +46,11 @@ export const ICON_SETS: IconSetInfo[] = [
     load: () => import('@iconify-json/tabler/icons.json').then(json),
   },
   {
+    prefix: 'bi', name: 'Bootstrap Icons', license: 'MIT', author: 'The Bootstrap Authors',
+    licenseUrl: 'https://github.com/twbs/icons/blob/main/LICENSE.md',
+    load: () => import('@iconify-json/bi/icons.json').then(json),
+  },
+  {
     prefix: 'material-symbols', name: 'Material Symbols', license: 'Apache 2.0', author: 'Google',
     licenseUrl: 'https://github.com/google/material-design-icons/blob/master/LICENSE',
     load: () => import('@iconify-json/material-symbols/icons.json').then(json),
