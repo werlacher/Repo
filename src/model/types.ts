@@ -44,6 +44,15 @@ export type ShapeType =
   | 'chevron'
   | 'container'
   | 'swimlane'
+  | 'bracketLeft'
+  | 'bracketRight'
+  | 'braceLeft'
+  | 'braceRight'
+  | 'braceTop'
+  | 'braceBottom'
+  | 'parenLeft'
+  | 'parenRight'
+  | 'annotation'
   | 'icon'
   | 'image';
 

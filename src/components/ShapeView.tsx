@@ -51,6 +51,14 @@ export const ShapeView = memo(function ShapeView({ shape, interactive, hideText,
         {st.stroke !== 'none' && <rect width={w} height={h} fill="none" stroke={st.stroke} strokeWidth={st.strokeWidth} />}
       </>
     );
+  } else if (def.open) {
+    const dash = dashArray(st.dash, st.strokeWidth);
+    body = (
+      <>
+        <rect width={w} height={h} fill={st.fill === 'none' ? 'transparent' : st.fill} pointerEvents={interactive ? 'all' : 'none'} />
+        <path d={shapePath(shape.type, w, h)} fill="none" stroke={st.stroke} strokeWidth={st.strokeWidth} strokeDasharray={dash} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+      </>
+    );
   } else if (shape.type === 'swimlane') {
     body = <Swimlane shape={shape} interactive={interactive} hideLane={hideText ? hideLane ?? null : undefined} />;
   } else {
