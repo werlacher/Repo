@@ -397,6 +397,21 @@ export const SHAPES: Record<ShapeType, ShapeDef> = {
     textBox: (w, h) => ({ x: 6, y: 0, w: w - 6, h }),
     style: { fill: 'none', stroke: '#334155', align: 'left' },
   },
+  fileDoc: {
+    label: 'File',
+    defaultSize: { w: 64, h: 80 },
+    outline: (w, h) => {
+      const f = fileFold(w, h);
+      return [{ x: 0, y: 0 }, { x: w - f, y: 0 }, { x: w, y: f }, { x: w, y: h }, { x: 0, y: h }];
+    },
+    extra: (w, h) => {
+      const f = fileFold(w, h);
+      return `M${w - f} 0 V${f} H${w}`;
+    },
+    // the label sits on a colored band across the lower part of the page
+    textBox: (w, h) => fileBand(w, h),
+    style: { fill: '#ffffff', stroke: '#2563eb', strokeWidth: 1.5, textColor: '#ffffff', bold: true, fontSize: 11 },
+  },
   numberBadge: {
     label: 'Number',
     defaultSize: { w: 36, h: 36 },
@@ -464,6 +479,15 @@ function blockArrow(w: number, h: number): Point[] {
     { x: 0, y: h * 0.25 }, { x: w - k, y: h * 0.25 }, { x: w - k, y: 0 }, { x: w, y: h / 2 },
     { x: w - k, y: h }, { x: w - k, y: h * 0.75 }, { x: 0, y: h * 0.75 },
   ];
+}
+
+function fileFold(w: number, h: number) {
+  return Math.min(w, h) * 0.28;
+}
+
+/** Colored label band of a file shape. */
+export function fileBand(w: number, h: number): Rect {
+  return { x: 0, y: h * 0.52, w, h: Math.min(h * 0.26, 24) };
 }
 
 /** A line-only annotation shape: text sits on top of it, empty by default. */

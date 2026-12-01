@@ -54,6 +54,7 @@ export type ShapeType =
   | 'parenRight'
   | 'annotation'
   | 'numberBadge'
+  | 'fileDoc'
   | 'icon'
   | 'image';
 

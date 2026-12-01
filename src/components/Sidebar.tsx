@@ -38,7 +38,7 @@ function ShapesPanel({ onSearchIcons }: { onSearchIcons: (q: string) => void }) 
   const tool = useApp((s) => s.tool);
   const [filter, setFilter] = useState('');
   const q = filter.trim().toLowerCase();
-  const noShapes = !!q && !'numbers numeros números'.includes(q) && !/^\d+$/.test(q) && LIBRARY.every((cat) => !cat.items.some((i) => i.label.toLowerCase().includes(q)));
+  const noShapes = !!q && !fileTypesMatch(q) && !'numbers numeros números'.includes(q) && !/^\d+$/.test(q) && LIBRARY.every((cat) => !cat.items.some((i) => i.label.toLowerCase().includes(q)));
   return (
     <div className="panel-scroll">
       <div className="search-box">
@@ -80,6 +80,7 @@ function ShapesPanel({ onSearchIcons }: { onSearchIcons: (q: string) => void }) 
           </section>
         );
       })}
+      {fileTypesMatch(q) && <FileTypesSection q={q} />}
       {(!q || 'numbers numeros números'.includes(q) || /^\d+$/.test(q)) && <NumbersSection />}
       <section className="lib-section">
         <h3>Your images</h3>
@@ -154,6 +155,115 @@ function NumbersSection() {
       <div className="icon-grid">{iconTiles(sets.bi, [...DIGITS.map((d) => `${d}-circle`), ...DIGITS.map((d) => `${d}-circle-fill`)])}</div>
       <p className="muted small">Tabler Icons, 0–9 (MIT)</p>
       <div className="icon-grid">{iconTiles(sets.tabler, [...DIGITS.map((d) => `circle-number-${d}`), ...DIGITS.map((d) => `circle-number-${d}-filled`)])}</div>
+    </section>
+  );
+}
+
+/** Message formats with no icon of their own: a page with an editable label, colored per format. */
+const MESSAGE_FORMATS: { label: string; color: string }[] = [
+  { label: 'EDI', color: '#2563eb' },
+  { label: 'X12', color: '#0f766e' },
+  { label: 'EDIFACT', color: '#7c3aed' },
+  { label: 'IDoc', color: '#c2410c' },
+  { label: 'HL7', color: '#be123c' },
+  { label: 'SWIFT', color: '#0369a1' },
+  { label: 'AS2', color: '#4d7c0f' },
+  { label: 'XSD', color: '#a16207' },
+  { label: 'FLAT', color: '#475569' },
+  { label: 'FILE', color: '#334155' },
+];
+
+const BI_FILETYPES = ['pdf', 'xml', 'json', 'csv', 'txt', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'html', 'css', 'js', 'jsx', 'tsx', 'sql',
+  'yml', 'md', 'mdx', 'svg', 'png', 'jpg', 'gif', 'bmp', 'tiff', 'heic', 'raw', 'psd', 'ai', 'exe', 'sh', 'py', 'java', 'cs', 'php', 'rb', 'sass',
+  'scss', 'key', 'mp3', 'mp4', 'mov', 'wav', 'aac', 'm4p', 'otf', 'ttf', 'woff'].map((n) => `filetype-${n}`);
+const TABLER_FILETYPES = ['pdf', 'xml', 'csv', 'txt', 'doc', 'docx', 'xls', 'ppt', 'html', 'css', 'js', 'jsx', 'ts', 'tsx', 'sql', 'php', 'rs',
+  'vue', 'svg', 'png', 'jpg', 'bmp', 'zip'].map((n) => `file-type-${n}`);
+const MIT_FILETYPES = ['pdf', 'xml', 'json', 'yaml', 'toml', 'document', 'word', 'powerpoint', 'table', 'markdown', 'html', 'svg', 'image',
+  'video', 'audio', 'zip', 'email', 'http', 'database', 'log', 'console', 'settings', 'lock', 'key', 'certificate', 'font', 'javascript',
+  'python', 'java'];
+const FILE_ICON_SIZE = { w: 48, h: 48 };
+const FILE_WORDS = 'file types ficheiros arquivos files formatos formats';
+
+/** Does a Shapes search match anything in the File types section? */
+function fileTypesMatch(q: string) {
+  return !q || FILE_WORDS.includes(q) || [...MESSAGE_FORMATS.map((f) => f.label.toLowerCase()), ...BI_FILETYPES, ...TABLER_FILETYPES, ...MIT_FILETYPES].some((n) => n.includes(q));
+}
+
+function IconTile({ icon, size }: { icon: IconData; size: { w: number; h: number } }) {
+  return (
+    <button
+      type="button"
+      className="icon-tile"
+      title={`${icon.id}. Click to add, or drag onto the canvas`}
+      draggable
+      onDragStart={(e) => startDrag(e, { type: 'icon', icon, size })}
+      onClick={() => addShapeAt('icon', freeSpotNearCenter(), { icon, size })}
+    >
+      <IconPreview icon={icon} />
+    </button>
+  );
+}
+
+/** File and message format icons from three MIT sets, plus editable-label pages for formats no set covers. */
+function FileTypesSection({ q }: { q: string }) {
+  const [sets, setSets] = useState<Record<string, IconifyJSON>>({});
+  useEffect(() => {
+    let alive = true;
+    Promise.all(['bi', 'tabler', 'material-icon-theme'].map((p) => loadSet(p).then((s) => [p, s] as const)))
+      .then((pairs) => alive && setSets(Object.fromEntries(pairs)))
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const all = !q || FILE_WORDS.includes(q);
+  const pick = (names: string[]) => (all ? names : names.filter((n) => n.includes(q)));
+  const group = (title: string, prefix: string, names: string[]) => {
+    const shown = pick(names);
+    if (!shown.length) return null;
+    const set = sets[prefix];
+    return (
+      <>
+        <p className="muted small">{title}</p>
+        {set ? (
+          <div className="icon-grid">{shown.filter((n) => set.icons[n]).map((n) => <IconTile key={n} icon={toIconData(set, n)} size={FILE_ICON_SIZE} />)}</div>
+        ) : <p className="muted small">Loading…</p>}
+      </>
+    );
+  };
+  const formats = all ? MESSAGE_FORMATS : MESSAGE_FORMATS.filter((f) => f.label.toLowerCase().includes(q));
+  return (
+    <section className="lib-section">
+      <h3>File types</h3>
+      {formats.length > 0 && (
+        <>
+          <p className="muted small">Message formats (double-click to change the label)</p>
+          <div className="icon-grid">
+            {formats.map((f) => {
+              const payload: LibraryDragPayload = { type: 'fileDoc', text: f.label, style: { stroke: f.color } };
+              return (
+                <button
+                  type="button"
+                  key={f.label}
+                  className="icon-tile"
+                  title={`${f.label} file. Click to add, or drag onto the canvas`}
+                  draggable
+                  onDragStart={(e) => startDrag(e, payload)}
+                  onClick={() => addShapeAt('fileDoc', freeSpotNearCenter(), payload)}
+                >
+                  <svg width="28" height="30" viewBox="0 0 28 30">
+                    <path d="M2 1h17l7 7v21H2z" fill="#fff" stroke={f.color} strokeWidth="1.3" strokeLinejoin="round" />
+                    <path d="M19 1v7h7" fill="none" stroke={f.color} strokeWidth="1.3" />
+                    <rect x="2" y="15" width="24" height="9" fill={f.color} />
+                    <text x="14" y="19.5" dy="0.35em" textAnchor="middle" fontSize={f.label.length > 4 ? 5 : 6.5} fontWeight="bold" fontFamily="Arial, sans-serif" fill="#fff">{f.label}</text>
+                  </svg>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {group('Bootstrap Icons (MIT)', 'bi', BI_FILETYPES)}
+      {group('Tabler Icons (MIT)', 'tabler', TABLER_FILETYPES)}
+      {group('Material Icon Theme, in color (MIT)', 'material-icon-theme', MIT_FILETYPES)}
     </section>
   );
 }
