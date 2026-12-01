@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { SHAPES, laneGeom, shapePath } from '../model/shapes';
+import { SHAPES, fileBand, laneGeom, shapePath } from '../model/shapes';
 import type { Dash, Rect, Shape, ShapeStyle } from '../model/types';
 import { fontString, wrapText } from '../lib/textLayout';
 
@@ -49,6 +49,16 @@ export const ShapeView = memo(function ShapeView({ shape, interactive, hideText,
         {st.fill !== 'none' && <rect width={w} height={h} fill={st.fill} />}
         <image href={shape.image.href} width={w} height={h} preserveAspectRatio="xMidYMid meet" pointerEvents={interactive ? 'all' : 'none'} />
         {st.stroke !== 'none' && <rect width={w} height={h} fill="none" stroke={st.stroke} strokeWidth={st.strokeWidth} />}
+      </>
+    );
+  } else if (shape.type === 'fileDoc') {
+    const band = fileBand(w, h);
+    const dash = dashArray(st.dash, st.strokeWidth);
+    body = (
+      <>
+        <path d={shapePath(shape.type, w, h)} fill={st.fill} stroke={st.stroke} strokeWidth={st.strokeWidth} strokeDasharray={dash} strokeLinejoin="round" pointerEvents={interactive ? 'all' : undefined} />
+        <path d={def.extra!(w, h)} fill="none" stroke={st.stroke} strokeWidth={st.strokeWidth} strokeLinejoin="round" />
+        <rect x={band.x} y={band.y} width={band.w} height={band.h} fill={st.stroke === 'none' ? '#2563eb' : st.stroke} pointerEvents="none" />
       </>
     );
   } else if (def.open) {

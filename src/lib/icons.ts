@@ -51,6 +51,11 @@ export const ICON_SETS: IconSetInfo[] = [
     load: () => import('@iconify-json/bi/icons.json').then(json),
   },
   {
+    prefix: 'material-icon-theme', name: 'Material Icon Theme (file types)', license: 'MIT', author: 'Material Extensions',
+    licenseUrl: 'https://github.com/material-extensions/vscode-material-icon-theme/blob/main/LICENSE',
+    load: () => import('@iconify-json/material-icon-theme/icons.json').then(json),
+  },
+  {
     prefix: 'material-symbols', name: 'Material Symbols', license: 'Apache 2.0', author: 'Google',
     licenseUrl: 'https://github.com/google/material-design-icons/blob/master/LICENSE',
     load: () => import('@iconify-json/material-symbols/icons.json').then(json),
