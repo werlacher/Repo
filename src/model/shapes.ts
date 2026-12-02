@@ -412,6 +412,7 @@ export const SHAPES: Record<ShapeType, ShapeDef> = {
     textBox: (w, h) => fileBand(w, h),
     style: { fill: '#ffffff', stroke: '#2563eb', strokeWidth: 1.5, textColor: '#ffffff', bold: true, fontSize: 11 },
   },
+  custom: { label: 'Shape', defaultSize: { w: 120, h: 80 }, outline: rectPts },
   numberBadge: {
     label: 'Number',
     defaultSize: { w: 36, h: 36 },
@@ -562,6 +563,12 @@ function cylRy(w: number, h: number) {
 
 function noteFold(w: number, h: number) {
   return Math.min(18, w / 4, h / 4);
+}
+
+/** Scales normalized (0..1) path data from a custom shape to a w x h box. */
+export function scalePath(d: string, w: number, h: number): string {
+  let i = 0;
+  return d.replace(/-?\d*\.?\d+(?:e-?\d+)?/gi, (n) => String(r(parseFloat(n) * (i++ % 2 === 0 ? w : h))));
 }
 
 export function shapePath(type: ShapeType, w: number, h: number): string {

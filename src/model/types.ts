@@ -55,6 +55,7 @@ export type ShapeType =
   | 'annotation'
   | 'numberBadge'
   | 'fileDoc'
+  | 'custom'
   | 'icon'
   | 'image';
 
@@ -104,6 +105,12 @@ export interface Shape extends ElementBase {
   icon?: IconData;
   /** For type 'image': an imported picture or SVG, stored as a data URL. */
   image?: ImageData;
+  /**
+   * For type 'custom' (e.g. imported from Visio): the outline as path data in
+   * coordinates normalized to the box (0..1), using only M, L, C and Z, so it
+   * stretches with the shape. `noFill` parts are drawn as lines only.
+   */
+  geometry?: { d: string; noFill?: boolean }[];
   /** For type 'swimlane': the lanes under the title band. */
   lanes?: Lanes;
 }
