@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { computeRoute, routePath, type ShapeLookup } from '../model/connectors';
 import type { ArrowHead, Connector, Point } from '../model/types';
-import { fontString, measure, wrapText } from '../lib/textLayout';
+import { fontString, labelWrapWidth, measure, wrapText } from '../lib/textLayout';
 import { dashArray } from './ShapeView';
 
 interface Props {
@@ -56,7 +56,7 @@ export const ConnectorView = memo(function ConnectorView({ conn, shapes, interac
   let label = null;
   if (conn.label && !hideLabel) {
     const font = fontString(st.fontSize, st.fontFamily);
-    const lines = wrapText(conn.label, 180, font);
+    const lines = wrapText(conn.label, labelWrapWidth(st.fontSize), font);
     const lh = st.fontSize * 1.25;
     const width = Math.max(...lines.map((l) => measure(l, font))) + 8;
     const height = lines.length * lh + 4;

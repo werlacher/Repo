@@ -13,7 +13,7 @@ import type { Connector, DiagramDoc, DiagramElement, Endpoint, Point, Rect, Shap
 import { ShapeView } from './ShapeView';
 import { ConnectorView } from './ConnectorView';
 import { TextEditor } from './TextEditor';
-import { importImageFiles, LIBRARY_MIME, type LibraryDragPayload } from '../lib/io';
+import { importImageFiles, importVisio, LIBRARY_MIME, type LibraryDragPayload } from '../lib/io';
 import { elementBounds } from '../store';
 import type React from 'react';
 
@@ -545,7 +545,10 @@ export function Canvas() {
       addShapeAt(item.type, snapPoint(p), { icon: item.icon, size: item.size, text: item.text, style: item.style });
       return;
     }
-    if (e.dataTransfer.files.length) await importImageFiles(Array.from(e.dataTransfer.files), p);
+    const files = Array.from(e.dataTransfer.files);
+    const vsdx = files.find((f) => /\.vsd[xm]$/i.test(f.name));
+    if (vsdx) return importVisio(vsdx);
+    if (files.length) await importImageFiles(files, p);
   }
 
   // ---------------------------------------------------------------------------

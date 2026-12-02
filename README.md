@@ -119,6 +119,13 @@ a `.esquisso.json` file instead.
 - **Save / open** `.esquisso.json` files (older `.flowboard.json` files from before the rename open too), **autosave** in the browser, and
   **export** PNG (2x, optional transparent background), SVG, vector PDF, or
   just the selection.
+- **Import from Visio**: File › Import Visio (.vsdx)…, or drop a `.vsdx` on the
+  canvas. Every page comes in with its shapes, text, positions, colors, groups,
+  lines and connectors (glued to their shapes), and embedded pictures. Known
+  flowchart masters become native shapes; other outlines keep their exact
+  geometry. Gradients, shadows and themes are approximated. Old binary `.vsd`
+  files must first be saved as `.vsdx` in Visio. Use Save to keep the result as
+  an `.esquisso.json` file.
 
 Press **?** in the app for the full list of shortcuts.
 
@@ -147,6 +154,7 @@ Code map:
 | `src/components/Canvas.tsx` | Canvas rendering and mouse interaction |
 | `src/components/` | Toolbar, shape/icon library, inspector, pages bar |
 | `src/lib/io.ts` | Save/open, autosave, PNG/SVG/PDF export, image import |
+| `src/lib/visio.ts` | Visio `.vsdx` import |
 | `src/lib/icons.ts` | Bundled icon sets (loaded on demand) |
 
 ## Licenses

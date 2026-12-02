@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getState, redo, setState, undo, useApp, loadDocument } from '../store';
 import { newDoc } from '../model/defaults';
-import { exportPdf, exportPng, exportSvg, forgetFileHandle, importImageFiles, openFile, pickFiles, saveFile, writeAutosave } from '../lib/io';
+import { exportPdf, exportPng, exportSvg, forgetFileHandle, importImageFiles, importVisio, openFile, pickFiles, saveFile, writeAutosave } from '../lib/io';
 import { Icon, IconButton } from './ui';
 import type { Tool } from '../model/types';
 
@@ -90,6 +90,7 @@ export function TopBar({ onHelp }: { onHelp: () => void }) {
             { label: 'Save', hint: `${mod}S`, onClick: () => saveFile(false) },
             { label: 'Save as…', hint: `${mod}⇧S`, onClick: () => saveFile(true) },
             'sep',
+            { label: 'Import Visio (.vsdx)…', onClick: () => importVisio() },
             { label: 'Import image or SVG…', onClick: async () => importImageFiles(await pickFiles('image/*,.svg')) },
           ]}
         />

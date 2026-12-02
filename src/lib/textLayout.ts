@@ -70,3 +70,6 @@ export function wrapText(text: string, maxWidth: number, font: string): string[]
   }
   return out;
 }
+
+/** Width at which connector labels wrap: wider for large text, so a label isn't squeezed into a narrow column. */
+export const labelWrapWidth = (fontSize: number) => Math.max(180, fontSize * 14);

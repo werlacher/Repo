@@ -7,6 +7,7 @@ import {
   addElements, contentBounds, currentPage, getState, loadDocument, makeShape, setState, toast, type Settings,
 } from '../store';
 import { StaticDiagram } from '../components/StaticDiagram';
+import { vsdxToDoc } from './visio';
 import { embeddedFontCss, fontBytes, toBase64, usedLocalFonts } from './fonts';
 import type { LocalFontFamily } from '../../vite-plugins/localFonts';
 
@@ -156,6 +157,23 @@ export async function openFile() {
   } catch (err: any) {
     if (err?.name === 'AbortError') return;
     toast(err?.message ?? 'Could not open the file.');
+  }
+}
+
+/** Opens a Visio .vsdx drawing as a new, unsaved diagram. Save then writes it as an Esquisso file. */
+export async function importVisio(file?: File | null) {
+  try {
+    const f = file ?? (await pickFile('.vsdx,.vsdm,application/vnd.ms-visio.drawing'));
+    if (!f) return;
+    const doc = vsdxToDoc(await f.arrayBuffer(), f.name.replace(/\.vsd[xm]?$/i, ''));
+    fileHandle = null;
+    loadDocument(doc, null);
+    setState({ dirty: true });
+    writeAutosave();
+    const n = doc.pages.reduce((a, p) => a + p.elements.length, 0);
+    toast(`Imported ${f.name}: ${doc.pages.length} page${doc.pages.length === 1 ? '' : 's'}, ${n} items. Use Save to keep it.`);
+  } catch (err: any) {
+    toast(err?.message ?? 'Could not import the Visio file.');
   }
 }
 

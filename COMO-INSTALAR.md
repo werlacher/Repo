@@ -93,6 +93,16 @@ Os diagramas não vêm com o `git clone`: ficam no computador onde os fez.
 A cópia automática no browser só existe nesse browser e nesse computador. Não
 conte com ela como cópia de segurança.
 
+## Abrir diagramas do Visio
+
+1. Use **File › Import Visio (.vsdx)…** e escolha o ficheiro (ou arraste o
+   `.vsdx` para a tela).
+2. Confira o resultado e use **File › Save** para o gravar como
+   `.esquisso.json`. O ficheiro do Visio não é alterado.
+
+Ficheiros antigos `.vsd` não abrem: no Visio, use **Guardar como › Desenho do
+Visio (*.vsdx)** primeiro.
+
 ## Usar as fontes do seu PC
 
 1. Na pasta Repo, faça duplo clique em **copy-fonts.bat**.
