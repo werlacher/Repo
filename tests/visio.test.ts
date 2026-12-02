@@ -32,6 +32,11 @@ function buildVsdx(): ArrayBuffer {
       ${rectGeom}
       <Text>Ship</Text>
     </Shape>
+    <Shape ID="4" Type="Shape" Master="3">
+      ${cell('PinX', 2)}${cell('PinY', 5)}${cell('Width', 1)}${cell('Height', 1)}${cell('LocPinX', 0.5)}${cell('LocPinY', 0.5)}
+      <Section N="Geometry" IX="0"><Row IX="3"><Cell N="X" V="0.5"/></Row></Section>
+      <Text>Label beside</Text>
+    </Shape>
     <Shape ID="3" Type="Shape">
       ${cell('BeginX', 3)}${cell('BeginY', 9)}${cell('EndX', 5)}${cell('EndY', 9)}${cell('EndArrow', 13)}
       ${cell('PinX', 4)}${cell('PinY', 9)}${cell('Width', 2)}${cell('Height', 0)}
@@ -45,7 +50,8 @@ function buildVsdx(): ArrayBuffer {
     <Page ID="0" NameU="Flow" Name="Flow"><PageSheet>${cell('PageWidth', 11)}${cell('PageHeight', 10)}</PageSheet><Rel r:id="rId1"/></Page>
     <Page ID="4" NameU="Bg" Background="1"><Rel r:id="rId2"/></Page>
   </Pages>`;
-  const masters = `<?xml version="1.0"?><Masters ${NS}><Master ID="2" NameU="Process"><Rel r:id="rId1"/></Master></Masters>`;
+  const masters = `<?xml version="1.0"?><Masters ${NS}><Master ID="2" NameU="Process"><Rel r:id="rId1"/></Master><Master ID="3" NameU="Event"><Rel r:id="rId2"/></Master></Masters>`;
+  const master2 = `<?xml version="1.0"?><MasterContents ${NS}><Shapes><Shape ID="5" Type="Shape">${cell('Width', 1)}${cell('Height', 1)}${cell('TxtPinX', 2)}${cell('TxtPinY', 0.5)}${cell('TxtWidth', 2)}${cell('TxtHeight', 1)}${rectGeom}</Shape></Shapes></MasterContents>`;
   const master = `<?xml version="1.0"?><MasterContents ${NS}><Shapes><Shape ID="5" Type="Shape">${cell('Width', 1)}${cell('Height', 0.75)}${rectGeom}</Shape></Shapes></MasterContents>`;
   const files: Record<string, Uint8Array> = {
     'visio/pages/pages.xml': strToU8(pages),
@@ -53,7 +59,8 @@ function buildVsdx(): ArrayBuffer {
     'visio/pages/page1.xml': strToU8(page),
     'visio/pages/page2.xml': strToU8(`<?xml version="1.0"?><PageContents ${NS}><Shapes/></PageContents>`),
     'visio/masters/masters.xml': strToU8(masters),
-    'visio/masters/_rels/masters.xml.rels': strToU8(relsXml(rel('rId1', 'master1.xml'))),
+    'visio/masters/_rels/masters.xml.rels': strToU8(relsXml(rel('rId1', 'master1.xml'), rel('rId2', 'master2.xml'))),
+    'visio/masters/master2.xml': strToU8(master2),
     'visio/masters/master1.xml': strToU8(master),
   };
   const z = zipSync(files);
@@ -85,6 +92,18 @@ describe('Visio import', () => {
     expect(ship.type).toBe('custom');
     expect(ship.geometry?.[0].d).toMatch(/^M/);
     expect(ship.style.stroke.toLowerCase()).toBe('#0000ff');
+  });
+
+  it('merges overridden geometry rows with the master and puts an offset text block in its own text box', () => {
+    const shapes = doc.pages[0].elements.filter((e): e is Shape => e.kind === 'shape');
+    const ev = shapes.find((s) => s.type === 'custom' && s.y > 400)!;
+    // all five master rows survive; only row 3's X changed
+    expect(ev.geometry![0].d.split(/[MLZ]/).filter((x) => x.trim()).length).toBe(5);
+    expect(ev.text).toBe('');
+    const label = shapes.find((s) => s.text === 'Label beside')!;
+    expect(label.type).toBe('text');
+    expect(label.x).toBeCloseTo((2 - 0.5 + 2 - 1) * 96);
+    expect(label.w).toBeCloseTo(2 * 96);
   });
 
   it('turns a glued line into a connector with an arrow', () => {

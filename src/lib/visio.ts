@@ -23,16 +23,40 @@ const kids = (el: El | null | undefined, tag: string): El[] =>
   el ? (Array.from(el.childNodes).filter((c) => c.nodeType === 1 && (c as El).localName === tag) as El[]) : [];
 const kid = (el: El | null | undefined, tag: string): El | undefined => kids(el, tag)[0];
 
-/** A Visio shape sheet with master inheritance: cells, sections and text fall back to the master's shape. */
+/** A Visio shape sheet with master inheritance: cells, sections and text fall back to the master's shape, then to its style sheets. */
 interface Sheet {
   el: El;
   master?: Sheet;
 }
 
-function cellEl(sh: Sheet | undefined, name: string): El | undefined {
+/** Style sheets from visio/document.xml, by id. Set while a file is read. */
+let STYLES = new Map<string, El>();
+
+type StyleKind = 'FillStyle' | 'LineStyle' | 'TextStyle';
+const styleKind = (cell: string): StyleKind =>
+  /^(Fill|Shdw)/.test(cell) ? 'FillStyle' : /^(Line|BeginArrow|EndArrow|Rounding)/.test(cell) ? 'LineStyle' : 'TextStyle';
+
+/** The elements a cell is looked up in, nearest first: the shape, its master shapes, then the style sheets they name. */
+function chain(sh: Sheet | undefined, kind: StyleKind): El[] {
+  const out: El[] = [];
+  let styleId: string | null = null;
   for (let s = sh; s; s = s.master) {
-    const c = kids(s.el, 'Cell').find((c) => c.getAttribute('N') === name);
-    if (c) return c;
+    out.push(s.el);
+    styleId ??= s.el.getAttribute(kind);
+  }
+  for (let i = 0; styleId && i < 12; i++) {
+    const st = STYLES.get(styleId);
+    if (!st) break;
+    out.push(st);
+    styleId = st.getAttribute(kind);
+  }
+  return out;
+}
+
+function cellEl(sh: Sheet | undefined, name: string): El | undefined {
+  for (const el of chain(sh, styleKind(name))) {
+    const c = kids(el, 'Cell').find((c) => c.getAttribute('N') === name);
+    if (c) return c.getAttribute('V') === 'Themed' ? undefined : c;
   }
   return undefined;
 }
@@ -46,22 +70,51 @@ function num(sh: Sheet | undefined, name: string, def = 0): number {
   return Number.isFinite(v) ? v : def;
 }
 
-function sections(sh: Sheet | undefined, name: string): El[] {
-  for (let s = sh; s; s = s.master) {
-    const found = kids(s.el, 'Section').filter((x) => x.getAttribute('N') === name);
-    if (found.length) return found;
+interface SecRow { T: string | null; cells: Map<string, string> }
+interface Sec { cells: Map<string, string>; rows: SecRow[] }
+
+/**
+ * A section with the master's rows merged in. An instance only stores the
+ * rows and cells it overrides, so each row and cell falls back to the master's.
+ */
+function sections(sh: Sheet | undefined, name: string): Sec[] {
+  const els = chain(sh, name === 'Geometry' ? 'LineStyle' : 'TextStyle').reverse();
+  const secs = new Map<string, { cells: Map<string, string>; rows: Map<string, SecRow & { del?: boolean }> }>();
+  for (const el of els) {
+    for (const x of kids(el, 'Section')) {
+      if (x.getAttribute('N') !== name) continue;
+      const ix = x.getAttribute('IX') ?? '0';
+      if (x.getAttribute('Del') === '1') { secs.delete(ix); continue; }
+      let sec = secs.get(ix);
+      if (!sec) secs.set(ix, (sec = { cells: new Map(), rows: new Map() }));
+      for (const c of kids(x, 'Cell')) {
+        const v = c.getAttribute('V');
+        if (v != null) sec.cells.set(c.getAttribute('N')!, v);
+      }
+      for (const r of kids(x, 'Row')) {
+        const key = r.getAttribute('IX') ?? r.getAttribute('N') ?? String(sec.rows.size);
+        let row = sec.rows.get(key);
+        if (!row) sec.rows.set(key, (row = { T: null, cells: new Map() }));
+        if (r.getAttribute('T')) row.T = r.getAttribute('T');
+        if (r.getAttribute('Del') === '1') row.del = true;
+        for (const c of kids(r, 'Cell')) {
+          const v = c.getAttribute('V');
+          if (v != null) row.cells.set(c.getAttribute('N')!, v);
+        }
+      }
+    }
   }
-  return [];
+  const byIx = (a: string, b: string) => (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0);
+  return [...secs.keys()].sort(byIx).map((k) => {
+    const sec = secs.get(k)!;
+    const rows = [...sec.rows.entries()].filter(([, r]) => !r.del).sort(([a], [b]) => byIx(a, b)).map(([, r]) => r);
+    return { cells: sec.cells, rows };
+  });
 }
 
 function firstRowCell(sh: Sheet | undefined, section: string, cell: string): string | undefined {
-  for (let s = sh; s; s = s.master) {
-    const sec = kids(s.el, 'Section').find((x) => x.getAttribute('N') === section);
-    const row = kid(sec, 'Row');
-    const c = kids(row, 'Cell').find((c) => c.getAttribute('N') === cell);
-    if (c?.getAttribute('V') != null) return c.getAttribute('V')!;
-  }
-  return undefined;
+  const v = sections(sh, section)[0]?.rows[0]?.cells.get(cell);
+  return v === 'Themed' ? undefined : v;
 }
 
 function textOf(sh: Sheet | undefined): string {
@@ -91,11 +144,11 @@ function geometryOf(sh: Sheet, W: number, H: number): { d: string; noFill?: bool
   const ny = (y: number) => (H ? 1 - y / H : 0);
   const f = (n: number) => String(Math.round(n * 10000) / 10000);
   for (const sec of sections(sh, 'Geometry')) {
-    const cell = (row: El, n: string, d = 0) => {
-      const v = parseFloat(kids(row, 'Cell').find((c) => c.getAttribute('N') === n)?.getAttribute('V') ?? '');
+    const cell = (row: SecRow, n: string, d = 0) => {
+      const v = parseFloat(row.cells.get(n) ?? '');
       return Number.isFinite(v) ? v : d;
     };
-    const secCell = (n: string) => kids(sec, 'Cell').find((c) => c.getAttribute('N') === n)?.getAttribute('V');
+    const secCell = (n: string) => sec.cells.get(n);
     if (secCell('NoShow') === '1') continue;
     const noFill = secCell('NoFill') === '1';
     let d = '';
@@ -134,9 +187,8 @@ function geometryOf(sh: Sheet, W: number, H: number): { d: string; noFill?: bool
         cubic(p0.x + k * d0.x, p0.y + k * d0.y, p1.x - k * d1.x, p1.y - k * d1.y, p1.x, p1.y);
       }
     };
-    const rows = kids(sec, 'Row').filter((r) => r.getAttribute('Del') !== '1');
-    for (const row of rows) {
-      const T = row.getAttribute('T');
+    for (const row of sec.rows) {
+      const T = row.T;
       const X = cell(row, 'X'), Y = cell(row, 'Y');
       switch (T) {
         case 'MoveTo': move(X, Y); break;
@@ -288,6 +340,9 @@ export function vsdxToDoc(buffer: ArrayBuffer, title: string): DiagramDoc {
   const pagesDoc = readXml(zip, pagesPath);
   if (!pagesDoc) throw new Error('No pages found in this Visio file.');
   const pageRels = rels(zip, pagesPath);
+  STYLES = new Map();
+  const docXml = readXml(zip, 'visio/document.xml');
+  for (const st of docXml ? Array.from(docXml.getElementsByTagName('StyleSheet')) : []) STYLES.set(st.getAttribute('ID')!, st);
   const masters = loadMasters(zip);
   const pages: Page[] = [];
 
@@ -347,8 +402,18 @@ export function vsdxToDoc(buffer: ArrayBuffer, title: string): DiagramDoc {
             startArrow: arrow(cellV(sh, 'BeginArrow')),
             endArrow: arrow(cellV(sh, 'EndArrow')),
             routing: isDynamic && routeStyle !== 2 && routeStyle !== 16 ? 'orthogonal' : 'straight',
+            ...textStyle(sh),
           },
         };
+        // Visio stores the drawn route as the connector's geometry: keep its corners
+        const cx0 = ox + num(sh, 'PinX') - num(sh, 'LocPinX'), cy0 = oy + num(sh, 'PinY') - num(sh, 'LocPinY');
+        const pts = (sections(sh, 'Geometry')[0]?.rows ?? [])
+          .filter((r) => r.T === 'MoveTo' || r.T === 'LineTo')
+          .map((r) => ({ x: (cx0 + parseFloat(r.cells.get('X') ?? '0')) * PX, y: (pageH - cy0 - parseFloat(r.cells.get('Y') ?? '0')) * PX }))
+          .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+        if (conn.style.routing === 'orthogonal' && pts.length > 2) {
+          conn.waypoints = pts.slice(1, -1).map((p) => ({ x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 }));
+        }
         if (groupId) conn.groupId = groupId;
         elements.push(conn);
         connectorIds.set(visioId, conn);
@@ -358,43 +423,68 @@ export function vsdxToDoc(buffer: ArrayBuffer, title: string): DiagramDoc {
       const W = num(sh, 'Width'), H = num(sh, 'Height');
       const pinX = num(sh, 'PinX'), pinY = num(sh, 'PinY');
       const locX = num(sh, 'LocPinX', W / 2), locY = num(sh, 'LocPinY', H / 2);
+      const angle = num(sh, 'Angle', 0);
       // shape's local origin (bottom-left) on the page
       const lx = ox + pinX - locX, ly = oy + pinY - locY;
       const children = kids(kid(el, 'Shapes'), 'Shape');
       const geometry = geometryOf(sh, W, H);
-      const text = textOf(sh);
-      const myGroup = type === 'Group' && children.length ? groupId ?? newId('g') : groupId;
+      const text = cellV(sh, 'HideText') === '1' ? '' : textOf(sh);
+      const isGroup = type === 'Group' && children.length > 0;
+      const myGroup = isGroup ? groupId ?? newId('g') : groupId;
 
-      let added: Shape | null = null;
+      // Visio's text block can be smaller, larger or away from the shape (labels beside an event, rotated lane titles)
+      const TW = num(sh, 'TxtWidth', W), TH = num(sh, 'TxtHeight', H);
+      const tpx = num(sh, 'TxtPinX', W / 2), tpy = num(sh, 'TxtPinY', H / 2);
+      const tlx = num(sh, 'TxtLocPinX', TW / 2), tly = num(sh, 'TxtLocPinY', TH / 2);
+      const tAngle = num(sh, 'TxtAngle', 0);
+      const near = (a: number, b: number) => Math.abs(a - b) < Math.max(0.02, 0.03 * Math.max(W, H));
+      // text stays inside the shape when its block is centered on it and not bigger than it
+      const textInBox = Math.abs(tAngle) < 1e-6 && near(tpx - tlx + TW / 2, W / 2) && near(tpy - tly + TH / 2, H / 2) && TW <= W * 1.05 + 0.02 && TH <= H * 1.05 + 0.02;
+
+      let main: Shape | null = null;
       if (type === 'Foreign') {
         const fd = kid(el, 'ForeignData');
         const r = kid(fd, 'Rel');
         const path = r ? mediaRels.get(relId(r) ?? '') : undefined;
         const ext = path?.split('.').pop()?.toLowerCase() ?? '';
         if (path && zip[path] && MIME[ext]) {
-          added = baseShape('image', lx, ly, W, H, pageH, sh);
-          added.image = { href: dataUrl(zip[path], MIME[ext]), name: path.split('/').pop()! };
-          added.style = { ...added.style, fill: 'none', stroke: 'none' };
+          main = baseShape('image', lx, ly, W, H, pageH, sh);
+          main.image = { href: dataUrl(zip[path], MIME[ext]), name: path.split('/').pop()! };
+          main.style = { ...main.style, fill: 'none', stroke: 'none' };
         }
-      } else if (geometry.length || text) {
+      } else if (geometry.length || (text && textInBox && !isGroup)) {
         const name = m?.name ?? '';
-        const native = !kid(el, 'Shapes') && NATIVE.find(([re]) => re.test(name))?.[1];
+        const native = !isGroup && NATIVE.find(([re]) => re.test(name))?.[1];
         const shapeType: ShapeType = native || (geometry.length ? 'custom' : 'text');
-        added = baseShape(shapeType, lx, ly, W, H, pageH, sh);
-        if (shapeType === 'custom') added.geometry = geometry;
-        added.text = text;
+        main = baseShape(shapeType, lx, ly, W, H, pageH, sh);
+        if (shapeType === 'custom') main.geometry = geometry;
+        if (shapeType === 'text') main.style = { ...main.style, fill: 'none', stroke: 'none' };
+        if (textInBox && !isGroup) main.text = text;
       }
-      if (added) {
-        if (myGroup) added.groupId = myGroup;
-        elements.push(added);
-        if (!topId) byVisioId.set(visioId, added.id);
+      if (main) {
+        if (myGroup) main.groupId = myGroup;
+        elements.push(main);
       }
-      if (topId === undefined && !added && children.length) byVisioId.set(visioId, '');
       for (const c of children) addShape(c, lx, ly, m, myGroup, topId ?? visioId);
-      if (!topId && !added && children.length) {
-        // a group without its own outline: glue to its first child shape
-        const first = elements.find((e) => e.kind === 'shape' && e.groupId === myGroup);
-        if (first) byVisioId.set(visioId, first.id);
+
+      // text that isn't drawn inside the shape: its own text box, on top of the group's parts
+      let label: Shape | null = null;
+      if (text && !(main && main.text)) {
+        const ca = Math.cos(tAngle), sa = Math.sin(tAngle);
+        const dx = TW / 2 - tlx, dy = TH / 2 - tly;
+        const cx = tpx + dx * ca - dy * sa - locX, cy = tpy + dx * sa + dy * ca - locY;
+        const pa = Math.cos(angle), pb = Math.sin(angle);
+        const px = ox + pinX + cx * pa - cy * pb, py = oy + pinY + cx * pb + cy * pa;
+        label = baseShape('text', px - TW / 2, py - TH / 2, TW, TH, pageH, sh, angle + tAngle);
+        label.style = { ...label.style, fill: 'none', stroke: 'none' };
+        label.text = text;
+        if (myGroup) label.groupId = myGroup;
+        elements.push(label);
+      }
+
+      if (!topId) {
+        const target = main ?? elements.find((e) => e.kind === 'shape' && myGroup && e.groupId === myGroup && e !== label) ?? label;
+        if (target) byVisioId.set(visioId, target.id);
       }
     };
 
@@ -406,7 +496,14 @@ export function vsdxToDoc(buffer: ArrayBuffer, title: string): DiagramDoc {
       const to = byVisioId.get(c.getAttribute('ToSheet') ?? '');
       if (!conn || !to) continue;
       const fromCell = c.getAttribute('FromCell');
-      const glue = (ep: Endpoint): Endpoint => ({ ...ep, shapeId: to, anchor: 'auto' });
+      const target = elements.find((e): e is Shape => e.kind === 'shape' && e.id === to);
+      // glue on the side nearest to where Visio drew the end, so the route keeps its shape
+      const side = (ep: Endpoint): Endpoint['anchor'] => {
+        if (!target) return 'auto';
+        const d = { left: Math.abs(ep.x - target.x), right: Math.abs(ep.x - target.x - target.w), top: Math.abs(ep.y - target.y), bottom: Math.abs(ep.y - target.y - target.h) };
+        return (Object.keys(d) as (keyof typeof d)[]).reduce((a, b) => (d[b] < d[a] ? b : a));
+      };
+      const glue = (ep: Endpoint): Endpoint => ({ ...ep, shapeId: to, anchor: target?.rotation ? 'auto' : side(ep) });
       if (fromCell === 'BeginX') conn.from = glue(conn.from);
       else if (fromCell === 'EndX') conn.to = glue(conn.to);
     }
@@ -432,7 +529,15 @@ function dashOf(p: number): ShapeStyle['dash'] {
   return 'solid';
 }
 
-function baseShape(type: ShapeType, lx: number, ly: number, W: number, H: number, pageH: number, sh: Sheet): Shape {
+function textStyle(sh: Sheet): { fontSize: number; textColor: string } {
+  const size = parseFloat(firstRowCell(sh, 'Character', 'Size') ?? '');
+  return {
+    fontSize: Number.isFinite(size) && size > 0 ? Math.round(size * PX * 2) / 2 : 12,
+    textColor: color(firstRowCell(sh, 'Character', 'Color')) ?? '#000000',
+  };
+}
+
+function baseShape(type: ShapeType, lx: number, ly: number, W: number, H: number, pageH: number, sh: Sheet, rot?: number): Shape {
   const style: ShapeStyle = { ...defaultShapeStyle() };
   const fillPattern = num(sh, 'FillPattern', 1);
   style.fill = fillPattern === 0 ? 'none' : color(cellV(sh, 'FillForegnd')) ?? '#ffffff';
@@ -440,9 +545,7 @@ function baseShape(type: ShapeType, lx: number, ly: number, W: number, H: number
   style.stroke = linePattern === 0 ? 'none' : color(cellV(sh, 'LineColor')) ?? '#000000';
   style.strokeWidth = Math.max(0.5, Math.round(num(sh, 'LineWeight', 0.01) * PX * 4) / 4);
   style.dash = dashOf(linePattern);
-  const size = parseFloat(firstRowCell(sh, 'Character', 'Size') ?? '');
-  style.fontSize = Number.isFinite(size) && size > 0 ? Math.round(size * PX * 2) / 2 : 12;
-  style.textColor = color(firstRowCell(sh, 'Character', 'Color')) ?? '#000000';
+  Object.assign(style, textStyle(sh));
   const cs = parseInt(firstRowCell(sh, 'Character', 'Style') ?? '0', 10) || 0;
   style.bold = (cs & 1) === 1;
   style.italic = (cs & 2) === 2;
@@ -451,7 +554,7 @@ function baseShape(type: ShapeType, lx: number, ly: number, W: number, H: number
   style.align = hAlign === 0 ? 'left' : hAlign === 2 ? 'right' : 'center';
   const vAlign = num(sh, 'VerticalAlign', 1);
   style.vAlign = vAlign === 0 ? 'top' : vAlign === 2 ? 'bottom' : 'middle';
-  const angle = num(sh, 'Angle', 0);
+  const angle = rot ?? num(sh, 'Angle', 0);
   const w = Math.max(1, W * PX), h = Math.max(1, H * PX);
   // Visio rotates around the pin; for a centered pin (the usual case) that is the center
   return {

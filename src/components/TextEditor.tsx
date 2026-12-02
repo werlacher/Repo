@@ -1,3 +1,4 @@
+import { labelWrapWidth } from '../lib/textLayout';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { currentPage, getState, setLaneTitle, setState, setText, shapeLookup, useApp } from '../store';
 import { computeRoute } from '../model/connectors';
@@ -70,7 +71,7 @@ export function TextEditor() {
     style = {
       left: r.mid.x * z + view.x,
       top: r.mid.y * z + view.y,
-      width: 180 * z,
+      width: labelWrapWidth(el.style.fontSize) * z,
       transform: 'translate(-50%, -50%)',
       fontFamily: el.style.fontFamily,
       fontSize: el.style.fontSize * z,
