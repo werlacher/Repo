@@ -247,3 +247,17 @@ a { color: var(--accent); }
 
 /* circled-number tiles in the Numbers section */
 .number-tile svg { width: 26px; height: 26px; }
+
+/* Submenus (File › Recent) */
+.submenu { position: relative; display: flex; flex-direction: column; }
+.submenu > button.open { background: var(--hover); }
+.submenu-arrow { margin-left: auto; color: var(--ink-3, var(--ink-2)); }
+.submenu-list { top: -5px; left: calc(100% + 2px); min-width: 280px; max-width: 420px; }
+.menu-list .menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* Small question dialog (Save changes?) */
+.modal.modal-small { width: min(420px, calc(100vw - 32px)); }
+.modal-small p { margin: 10px 0 18px; line-height: 1.45; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.secondary-btn { background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 6px; padding: 7px 14px; }
+.secondary-btn:hover { background: var(--hover); }

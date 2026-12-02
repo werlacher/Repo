@@ -1,11 +1,43 @@
-import { useEffect, useRef, useState } from 'react';
-import { getState, redo, setState, undo, useApp, loadDocument } from '../store';
-import { newDoc } from '../model/defaults';
-import { exportPdf, exportPng, exportSvg, forgetFileHandle, importImageFiles, importVisio, openFile, pickFiles, saveFile, writeAutosave } from '../lib/io';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { redo, setState, undo, useApp } from '../store';
+import { closeDocument, exportPdf, exportPng, exportSvg, importImageFiles, importVisio, newDiagram, openFile, openRecent, pickFiles, saveFile } from '../lib/io';
+import { clearRecent, listRecent, recentSnapshot, subscribeRecent } from '../lib/recent';
 import { Icon, IconButton } from './ui';
 import type { Tool } from '../model/types';
 
-function Menu({ label, icon, items }: { label: string; icon?: string; items: ({ label: string; hint?: string; onClick: () => void } | 'sep')[] }) {
+type MenuItem = { label: string; hint?: string; onClick?: () => void; disabled?: boolean; title?: string; items?: MenuItem[] } | 'sep';
+
+function MenuItems({ items, close }: { items: MenuItem[]; close: () => void }) {
+  const [sub, setSub] = useState<number | null>(null);
+  return (
+    <>
+      {items.map((it, i) =>
+        it === 'sep' ? (
+          <div key={i} className="menu-sep" />
+        ) : it.items ? (
+          <div key={i} className="submenu" onPointerEnter={() => setSub(i)} onPointerLeave={() => setSub(null)}>
+            <button type="button" className={sub === i ? 'open' : ''} onClick={() => setSub(sub === i ? null : i)} aria-haspopup="menu" aria-expanded={sub === i}>
+              <span>{it.label}</span>
+              <span className="submenu-arrow">›</span>
+            </button>
+            {sub === i && (
+              <div className="popover menu-list submenu-list" role="menu">
+                <MenuItems items={it.items} close={close} />
+              </div>
+            )}
+          </div>
+        ) : (
+          <button type="button" key={i} disabled={it.disabled} title={it.title} onClick={() => { close(); it.onClick?.(); }}>
+            <span className="menu-label">{it.label}</span>
+            {it.hint && <kbd>{it.hint}</kbd>}
+          </button>
+        ),
+      )}
+    </>
+  );
+}
+
+function Menu({ label, icon, items, onOpen }: { label: string; icon?: string; items: MenuItem[]; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -16,34 +48,27 @@ function Menu({ label, icon, items }: { label: string; icon?: string; items: ({ 
   }, [open]);
   return (
     <div className="menu" ref={ref}>
-      <button type="button" className={`menu-btn${open ? ' open' : ''}`} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className={`menu-btn${open ? ' open' : ''}`} onClick={() => { if (!open) onOpen?.(); setOpen((o) => !o); }}>
         {icon && <Icon name={icon} size={16} />}
         {label}
       </button>
       {open && (
         <div className="popover menu-list">
-          {items.map((it, i) =>
-            it === 'sep' ? (
-              <div key={i} className="menu-sep" />
-            ) : (
-              <button type="button" key={i} onClick={() => { setOpen(false); it.onClick(); }}>
-                <span>{it.label}</span>
-                {it.hint && <kbd>{it.hint}</kbd>}
-              </button>
-            ),
-          )}
+          <MenuItems items={items} close={() => setOpen(false)} />
         </div>
       )}
     </div>
   );
 }
 
-export function newDiagram() {
-  const s = getState();
-  if (s.dirty && !confirm('Start a new diagram? Unsaved changes to the current one will be lost (export or save first if you need them).')) return;
-  forgetFileHandle();
-  loadDocument(newDoc(), null);
-  writeAutosave();
+/** "today 14:05", "yesterday", "3 Dec" */
+function when(t: number) {
+  const d = new Date(t);
+  const today = new Date();
+  const days = Math.floor((new Date(today.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86400000);
+  if (days === 0) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (days === 1) return 'yesterday';
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
 const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
@@ -64,6 +89,14 @@ export function TopBar({ onHelp }: { onHelp: () => void }) {
   const tool = useApp((s) => s.tool);
   const settings = useApp((s) => s.settings);
   const hasSelection = useApp((s) => s.selection.length > 0);
+  const recent = useSyncExternalStore(subscribeRecent, recentSnapshot);
+  const recentItems: MenuItem[] = recent.length
+    ? [
+        ...recent.map((r) => ({ label: r.name.replace(/\.esquisso\.json$|\.flowboard\.json$|\.json$/i, ''), hint: when(r.openedAt), title: r.handle ? r.name : `${r.name} (copy kept in this browser)`, onClick: () => openRecent(r) })),
+        'sep' as const,
+        { label: 'Clear recent list', onClick: () => clearRecent() },
+      ]
+    : [{ label: 'No recent diagrams', disabled: true }];
 
   return (
     <header className="topbar">
@@ -83,9 +116,12 @@ export function TopBar({ onHelp }: { onHelp: () => void }) {
       <nav className="menus">
         <Menu
           label="File"
+          onOpen={() => void listRecent()}
           items={[
             { label: 'New diagram', onClick: newDiagram },
             { label: 'Open…', hint: `${mod}O`, onClick: openFile },
+            { label: 'Recent', items: recentItems },
+            { label: 'Close', onClick: closeDocument },
             'sep',
             { label: 'Save', hint: `${mod}S`, onClick: () => saveFile(false) },
             { label: 'Save as…', hint: `${mod}⇧S`, onClick: () => saveFile(true) },
