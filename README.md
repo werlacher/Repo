@@ -116,6 +116,7 @@ a `.esquisso.json` file instead.
   dark and following your system setting. Diagrams keep their own background.
 - **Undo/redo** for everything (Ctrl/⌘+Z, Ctrl/⌘+Shift+Z).
 - **Pages**: several pages per diagram; double-click a tab to rename.
+- **File › Recent** lists the last 10 diagrams you opened or saved (in Chrome/Edge it reopens the real file; the browser may ask once to allow access again). **File › Close** closes the diagram and asks whether to save unsaved changes.
 - **Save / open** `.esquisso.json` files (older `.flowboard.json` files from before the rename open too), **autosave** in the browser, and
   **export** PNG (2x, optional transparent background), SVG, vector PDF, or
   just the selection.

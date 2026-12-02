@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { defaultConnectorStyle, defaultShapeStyle, newId } from '../model/defaults';
+import { defaultConnectorStyle, defaultShapeStyle, newDoc, newId } from '../model/defaults';
 import { SHAPES } from '../model/shapes';
 import type { DiagramDoc, DiagramElement, IconData, Page, Point, ShapeStyle, ShapeType } from '../model/types';
 import {
@@ -8,6 +8,8 @@ import {
 } from '../store';
 import { StaticDiagram } from '../components/StaticDiagram';
 import { vsdxToDoc } from './visio';
+import { addRecent, removeRecent, type RecentEntry } from './recent';
+import { choose } from './dialog';
 import { embeddedFontCss, fontBytes, toBase64, usedLocalFonts } from './fonts';
 import type { LocalFontFamily } from '../../vite-plugins/localFonts';
 
@@ -132,7 +134,80 @@ function fileBaseName(title: string) {
   return (title.trim() || 'diagram').replace(/[\\/:*?"<>|]+/g, '-');
 }
 
+/**
+ * Before replacing the open diagram: if it has unsaved changes, asks whether to
+ * save them. Resolves false when the user cancels (or the save didn't happen).
+ */
+export async function confirmDiscard(action = 'closing'): Promise<boolean> {
+  const s = getState();
+  if (!s.dirty) return true;
+  const name = s.fileName ?? (s.doc.title.trim() || 'this diagram');
+  const answer = await choose('Save changes?', `“${name}” has changes that aren't saved. Save them before ${action}?`, [
+    { label: 'Save', value: 'save', primary: true },
+    { label: "Don't save", value: 'discard' },
+    { label: 'Cancel', value: 'cancel' },
+  ], 'cancel');
+  if (answer === 'cancel') return false;
+  if (answer === 'save') {
+    await saveFile(false);
+    return !getState().dirty;
+  }
+  return true;
+}
+
+/** Closes the open diagram (asking to save changes first) and starts an empty one. */
+export async function closeDocument() {
+  if (!(await confirmDiscard('closing'))) return;
+  fileHandle = null;
+  loadDocument(newDoc(), null);
+  writeAutosave();
+}
+
+/** Starts an empty diagram, asking to save changes to the open one first. */
+export async function newDiagram() {
+  if (!(await confirmDiscard('starting a new diagram'))) return;
+  fileHandle = null;
+  loadDocument(newDoc(), null);
+  writeAutosave();
+}
+
+/** Reopens a diagram from File › Recent. */
+export async function openRecent(entry: RecentEntry) {
+  if (!(await confirmDiscard('opening another diagram'))) return;
+  try {
+    let text: string;
+    if (entry.handle) {
+      const h = entry.handle;
+      // the browser forgets file permissions between sessions; this asks again (a click counts as consent)
+      if ((await h.queryPermission?.({ mode: 'readwrite' })) !== 'granted' && (await h.requestPermission?.({ mode: 'readwrite' })) !== 'granted') {
+        toast(`Access to ${entry.name} was not allowed.`);
+        return;
+      }
+      text = await (await h.getFile()).text();
+      fileHandle = h;
+    } else if (entry.text) {
+      text = entry.text;
+      fileHandle = null;
+    } else {
+      return;
+    }
+    const doc = parseDoc(text);
+    loadDocument(doc, entry.name);
+    writeAutosave();
+    await addRecent({ name: entry.name, title: doc.title, handle: fileHandle ?? undefined, text: fileHandle ? undefined : text });
+    toast(`Opened ${entry.name}`);
+  } catch (err: any) {
+    if (err?.name === 'NotFoundError') {
+      await removeRecent(entry.id);
+      toast(`${entry.name} was moved or deleted, so it was removed from Recent.`);
+      return;
+    }
+    toast(err?.message ?? 'Could not open the file.');
+  }
+}
+
 export async function openFile() {
+  if (!(await confirmDiscard('opening another diagram'))) return;
   try {
     let text: string;
     let name: string;
@@ -153,6 +228,7 @@ export async function openFile() {
     const doc = parseDoc(text);
     loadDocument(doc, name);
     writeAutosave();
+    void addRecent({ name, title: doc.title, handle: fileHandle ?? undefined, text: fileHandle ? undefined : text });
     toast(`Opened ${name}`);
   } catch (err: any) {
     if (err?.name === 'AbortError') return;
@@ -190,11 +266,13 @@ export async function saveFile(saveAs = false) {
       await writable.write(text);
       await writable.close();
       setState({ dirty: false, fileName: fileHandle.name });
+      void addRecent({ name: fileHandle.name, title: s.doc.title, handle: fileHandle });
       toast(`Saved ${fileHandle.name}`);
     } else {
       const name = fileBaseName(s.doc.title) + FILE_EXT;
       downloadBlob(new Blob([text], { type: 'application/json' }), name);
       setState({ dirty: false, fileName: name });
+      void addRecent({ name, title: s.doc.title, text });
       toast(`Downloaded ${name}`);
     }
     writeAutosave();

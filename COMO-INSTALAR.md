@@ -70,6 +70,8 @@ ZIP outra vez.
 
 **Arrancar:** duplo clique no atalho Esquisso (ou em `start-windows.bat`).
 
+**Abrir um diagrama recente:** use **File › Recent**. Na primeira vez depois de reabrir o browser, ele pode pedir para permitir o acesso ao ficheiro: aceite. **File › Close** fecha o diagrama e pergunta se quer gravar as alterações.
+
 **Receber versões novas:**
 
 1. Feche a aplicação (feche a janela preta).
